@@ -1,0 +1,18 @@
+# Havit MS963WB (Telink TLSR8278) — HIDraw + USB erişim kuralı
+# Not: 70- öneki systemd'nin 73-seat-late.rules (uaccess ACL) kuralından önce çalışması için gereklidir.
+# Kurulum:
+#   sudo cp udev/70-havit-ms963wb.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=hidraw --subsystem-match=usb
+
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="248a", ATTRS{idProduct}=="5b49", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="248a", ATTRS{idProduct}=="5b4a", MODE="0660", TAG+="uaccess"
+
+# Tuş haritası / makro yazımı: çıkış raporları USB kontrol aktarımıyla (usbfs) gönderilir
+# (Linux usbhid çıkış raporlarını interrupt OUT ile yollar, cihaz bunu kabul etmez;
+# kontrol aktarımı gerekir). Bunun için /dev/bus/usb/... düğümüne kullanıcı erişimi gerekir.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="248a", ATTR{idProduct}=="5b49", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="248a", ATTR{idProduct}=="5b4a", MODE="0660", TAG+="uaccess"
+
+# havit-hold: yan düğmeleri basılı tutma ile Meta/Menü'ye çeviren yardımcı, fare evdev düğümünü okur
+# (uinput için /dev/uinput erişimi gerekir; çoğu sistemde oturum kullanıcısına zaten açıktır).
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="248a", TAG+="uaccess"

@@ -1,0 +1,26 @@
+pkgname=havit-ms963wb
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Resmi olmayan topluluk yazılımı: Qt6/C++20 Linux kontrol uygulaması, MS963WB oyuncu faresi için"
+arch=('x86_64')
+url="https://github.com/afsyx/ms963wb-linux"
+license=('AGPL-3.0-only')
+depends=('qt6-base' 'hidapi')
+makedepends=('cmake' 'ninja' 'pkgconf')
+
+build() {
+    cmake -B build -S "${startdir}/.." -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build build
+}
+
+check() {
+    ctest --test-dir build --output-on-failure
+}
+
+package() {
+    DESTDIR="${pkgdir}" cmake --install build
+    install -Dm644 "${startdir}/../udev/70-havit-ms963wb.rules" \
+        "${pkgdir}/usr/lib/udev/rules.d/70-havit-ms963wb.rules"
+}

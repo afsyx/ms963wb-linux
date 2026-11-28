@@ -1,0 +1,11 @@
+[Unit]
+Description=Havit MS963WB yan dugmeleri icin gercek basili tutma (resmi olmayan topluluk yazilimi)
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/havit-hold
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
