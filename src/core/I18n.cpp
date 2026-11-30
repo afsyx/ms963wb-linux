@@ -48,6 +48,8 @@ const Entry kEntries[] = {
      u"Could not read command 0x%1: %2"},
     {u"yanıt çok kısa",
      u"response too short"},
+    {u"beklenmeyen komut yanıtı",
+     u"unexpected command response"},
     {u"Cihazdan geçersiz polling rate değeri okundu.",
      u"Invalid polling rate value read from the device."},
     {u"Cihazdan geçersiz LOD değeri okundu.",

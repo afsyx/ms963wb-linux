@@ -365,20 +365,32 @@ private slots:
         model.activeProfile().pollingRate = PollingRate::Hz1000;
         model.activeProfile().activeDpiStage = 3;
 
-        // Verify buildApplySequence places 0x02 (active DPI stage) immediately after 0x04 (DPI table)
+        // Verify buildApplySequence places 0x02 (active DPI stage) after 0x01 (Polling) and 0x06 (Fire),
+        // and immediately before 0xFA (Commit)
         QString seqErr;
         const auto seq = Protocol::buildApplySequence(model.activeProfile(), model.macros(), &seqErr);
         QVERIFY2(!seq.empty(), qPrintable(seqErr));
-        int dpiStepIdx = -1;
+        int pollingIdx = -1;
+        int fireIdx = -1;
+        int stageIdx = -1;
+        int commitIdx = -1;
         for (size_t i = 0; i < seq.size(); ++i) {
-            if (seq[i].type == PacketStep::Type::SetFeature && seq[i].payload.size() >= 2 && seq[i].payload[1] == 0x04) {
-                dpiStepIdx = static_cast<int>(i);
-                break;
+            if (seq[i].type == PacketStep::Type::SetFeature && seq[i].payload.size() >= 2) {
+                const uint8_t cmd = seq[i].payload[1];
+                if (cmd == 0x01) pollingIdx = static_cast<int>(i);
+                else if (cmd == 0x06) fireIdx = static_cast<int>(i);
+                else if (cmd == 0x02) stageIdx = static_cast<int>(i);
+                else if (cmd == 0xFA) commitIdx = static_cast<int>(i);
             }
         }
-        QVERIFY(dpiStepIdx >= 0);
-        QVERIFY(static_cast<size_t>(dpiStepIdx + 1) < seq.size());
-        QCOMPARE(seq[dpiStepIdx + 1].payload, (std::vector<uint8_t>{0x07, 0x02, 0x03, 0x03, 0, 0, 0, 0}));
+        QVERIFY(pollingIdx >= 0);
+        QVERIFY(fireIdx >= 0);
+        QVERIFY(stageIdx >= 0);
+        QVERIFY(commitIdx >= 0);
+        QVERIFY(stageIdx > pollingIdx);
+        QVERIFY(stageIdx > fireIdx);
+        QCOMPARE(stageIdx + 1, commitIdx);
+        QCOMPARE(seq[stageIdx].payload, (std::vector<uint8_t>{0x07, 0x02, 0x03, 0x03, 0, 0, 0, 0}));
 
         QString err;
         QVERIFY2(Protocol::applyProfile(mock, model.activeProfile(), model.macros(), &err), qPrintable(err));
@@ -411,6 +423,23 @@ private slots:
         QCOMPARE(st.fireSpeedMs, uint16_t{40});
         QCOMPARE(st.dpiValues[0], uint16_t{800});
         QCOMPARE(st.dpiValues[5], uint16_t{8000});
+
+        // Stale response (0x83 returned when 0x84 requested): rejected without corrupting DPI to 300
+        mock.setFeatureResponse(0x84, {0x07, 0x83, 0x01, 0, 0, 0, 0, 0});
+        DeviceStatus preserved = st;
+        QString staleErr;
+        QVERIFY(!Protocol::readDeviceStatus(mock, preserved, &staleErr));
+        QVERIFY(staleErr.contains(QStringLiteral("beklenmeyen komut yanıtı")));
+        QCOMPARE(preserved.dpiValues, st.dpiValues);
+
+        // Retry succeeds when 1st read returns stale 0x83 and 2nd read returns matching 0x84
+        mock.setFeatureResponse(0x84, {0x07, 0x84, 0x06, 0x0E, 0x16, 0x1E, 0x2E, 0x4E});
+        mock.enqueueFeatureResponse(0x84, {0x07, 0x83, 0x01, 0, 0, 0, 0, 0});
+        mock.enqueueFeatureResponse(0x84, {0x07, 0x84, 0x06, 0x0E, 0x16, 0x1E, 0x2E, 0x4E});
+        DeviceStatus retried;
+        QString retryErr;
+        QVERIFY2(Protocol::readDeviceStatus(mock, retried, &retryErr), qPrintable(retryErr));
+        QCOMPARE(retried.dpiValues, (std::array<uint16_t, kDpiStageCount>{800, 1600, 2400, 3200, 4800, 8000}));
 
         // Negative: mid-session write failure aborts apply cleanly AND always sends 0xFA commit to unlock mouse
         mock.clearRecordedPackets();

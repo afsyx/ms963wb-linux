@@ -59,13 +59,19 @@ bool MockTransport::getFeatureReport(uint8_t reportId, std::vector<uint8_t>& out
         lastError_ = TR(u"Cihaz açık değil");
         return false;
     }
-    auto it = featureResponses_.find(lastFeatureCmd_);
-    if (it == featureResponses_.end()) {
-        lastError_ = QStringLiteral("Tanımlı sahte yanıt yok (cmd=0x%1)")
-                         .arg(lastFeatureCmd_, 2, 16, QLatin1Char('0'));
-        return false;
+    auto qit = featureResponseQueues_.find(lastFeatureCmd_);
+    if (qit != featureResponseQueues_.end() && !qit->second.empty()) {
+        outData = std::move(qit->second.front());
+        qit->second.pop_front();
+    } else {
+        auto it = featureResponses_.find(lastFeatureCmd_);
+        if (it == featureResponses_.end()) {
+            lastError_ = QStringLiteral("Tanımlı sahte yanıt yok (cmd=0x%1)")
+                             .arg(lastFeatureCmd_, 2, 16, QLatin1Char('0'));
+            return false;
+        }
+        outData = it->second;
     }
-    outData = it->second;
     if (outData.size() < length) {
         outData.resize(length, 0);
     }
@@ -101,7 +107,12 @@ void MockTransport::setSimulatedDevices(std::vector<HidDeviceInfo> devices) {
 }
 
 void MockTransport::setFeatureResponse(uint8_t cmd, std::vector<uint8_t> response) {
+    featureResponseQueues_.erase(cmd);
     featureResponses_[cmd] = std::move(response);
+}
+
+void MockTransport::enqueueFeatureResponse(uint8_t cmd, std::vector<uint8_t> response) {
+    featureResponseQueues_[cmd].push_back(std::move(response));
 }
 
 void MockTransport::setFailNextWrite(bool fail) {

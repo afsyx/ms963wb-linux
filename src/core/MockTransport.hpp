@@ -3,6 +3,7 @@
 
 #include "core/HidTransport.hpp"
 
+#include <deque>
 #include <map>
 #include <vector>
 
@@ -30,6 +31,7 @@ public:
 
     void setSimulatedDevices(std::vector<HidDeviceInfo> devices);
     void setFeatureResponse(uint8_t cmd, std::vector<uint8_t> response);
+    void enqueueFeatureResponse(uint8_t cmd, std::vector<uint8_t> response);
     void setFailNextWrite(bool fail);
 
     const std::vector<RecordedPacket>& recordedPackets() const { return packets_; }
@@ -44,6 +46,7 @@ private:
     QString lastError_;
     std::vector<HidDeviceInfo> devices_;
     std::map<uint8_t, std::vector<uint8_t>> featureResponses_;
+    std::map<uint8_t, std::deque<std::vector<uint8_t>>> featureResponseQueues_;
     std::vector<RecordedPacket> packets_;
 };
 

@@ -226,12 +226,12 @@ std::vector<PacketStep> buildSequence(const MouseProfile& profile,
         for (auto& v : dpiToSend) { if (v > 0) last = v; else v = last; }
     }
     addFeature(Protocol::makeDpiPacket(dpiToSend), QStringLiteral("DPI kademeleri (0x04)"));
-    addFeature(Protocol::makeActiveDpiStagePacket(profile.activeDpiStage),
-               QStringLiteral("Aktif DPI kademesi (0x02)"));
     addFeature(Protocol::makePollingRatePacket(profile.pollingRate),
                QStringLiteral("Polling rate (0x01)"));
     addFeature(Protocol::makeFireSpeedPacket(profile.fireSpeedMs),
                QStringLiteral("Fire speed (0x06)"));
+    addFeature(Protocol::makeActiveDpiStagePacket(profile.activeDpiStage),
+               QStringLiteral("Aktif DPI kademesi (0x02)"));
     addFeature(Protocol::makeCommitPacket(), QStringLiteral("Flash'a kaydet (0xFA)"));
     return seq;
 }
@@ -261,8 +261,8 @@ uint32_t waitAfterMs(const std::vector<PacketStep>& seq, size_t i) {
         case kCmdLed:
         case kCmdLod:
         case kCmdPolling:
-        case kCmdFireSpeed:
-        case kCmdCommit: return 20;
+        case kCmdFireSpeed: return 20;
+        case kCmdCommit: return 250;
         default: return 0;
     }
 }
@@ -475,18 +475,27 @@ bool Protocol::readDeviceStatus(HidTransport& transport, DeviceStatus& out, QStr
         if (!transport.sendFeatureReport(makeGetCommandPacket(cmd))) {
             return err(transport.lastError());
         }
-        transport.sleepMs(10);
+        transport.sleepMs(15);
         std::vector<uint8_t> raw;
-        if (!transport.getFeatureReport(kReportId, raw, kFeatureReportSize)) {
-            return err(transport.lastError());
+        for (int attempt = 0; attempt < 4; ++attempt) {
+            if (attempt > 0) {
+                transport.sleepMs(20);
+            }
+            raw.clear();
+            if (!transport.getFeatureReport(kReportId, raw, kFeatureReportSize)) {
+                return err(transport.lastError());
+            }
+            // Rapor kimliği başta ise (8 bayt) olduğu gibi, yoksa (7 bayt) başına eklenir.
+            if (raw.size() == kFeatureReportSize - 1) {
+                raw.insert(raw.begin(), kReportId);
+            }
+            if (raw.size() < kFeatureReportSize) return err(TR(u"yanıt çok kısa"));
+            if (cmd == 0x80 || raw[1] == cmd) {
+                data = std::move(raw);
+                return true;
+            }
         }
-        // Rapor kimliği başta ise (8 bayt) olduğu gibi, yoksa (7 bayt) başına eklenir.
-        if (raw.size() == kFeatureReportSize - 1) {
-            raw.insert(raw.begin(), kReportId);
-        }
-        if (raw.size() < kFeatureReportSize) return err(TR(u"yanıt çok kısa"));
-        data = std::move(raw);
-        return true;
+        return err(TR(u"beklenmeyen komut yanıtı"));
     };
     auto bad = [&](const QString& what) {
         if (errorOut) *errorOut = what;

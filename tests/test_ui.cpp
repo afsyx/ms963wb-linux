@@ -213,7 +213,8 @@ private slots:
         QCOMPARE(spy.at(0).at(0).toBool(), true);
         QCOMPARE(win.model().activeProfile().activeDpiStage, uint8_t{4});
         QCOMPARE(mock->recordedPackets().size(), size_t{7});
-        QCOMPARE(mock->recordedPackets()[3].data, (std::vector<uint8_t>{0x07, 0x02, 0x04, 0x04, 0, 0, 0, 0}));
+        QCOMPARE(mock->recordedPackets()[5].data, (std::vector<uint8_t>{0x07, 0x02, 0x04, 0x04, 0, 0, 0, 0}));
+        QCOMPARE(mock->recordedPackets()[6].data[1], uint8_t{0xFA});
 
         // Full Apply still sends KeyMap + Macro because keyMapDirty_ remained true (29 packets)
         mock->clearRecordedPackets();
@@ -283,7 +284,7 @@ private slots:
         mock->setFeatureResponse(0x81, {0x07, 0x81, 0x01, 0, 0, 0, 0, 0});     // 1000Hz
         mock->setFeatureResponse(0x82, {0x07, 0x82, 0x01, 0, 0, 0, 0, 0});     // LOD 1
         mock->setFeatureResponse(0x83, {0x07, 0x83, 0x03, 0, 0, 0, 0, 0});     // FlowWater
-        mock->setFeatureResponse(0x84, {0x07, 0x84, 0x04, 0x0A, 0x12, 0x1E, 0x2E, 0x00});
+        mock->setFeatureResponse(0x84, {0x07, 0x84, 0x04, 0x0A, 0x12, 0x1E, 0x2E, 0x4E});
         mock->setFeatureResponse(0x86, {0x07, 0x86, 0x08, 0x00, 0, 0, 0, 0});  // 80ms
 
         MainWindow win(tmp.path(), std::move(mockPtr));
@@ -429,6 +430,47 @@ private slots:
         QCOMPARE(win.model().activeProfile().activeDpiStage, uint8_t{4});
         QCOMPARE(win.performanceTab()->activeDpiStage(), uint8_t{4});
         QVERIFY(win.performanceTab()->dpiStageButton(4)->isChecked());
+    }
+
+    void testCorruptDpiTablePreservesUserProfile() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+
+        auto mockPtr = std::make_unique<MockTransport>();
+        MockTransport* mock = mockPtr.get();
+        mock->setSimulatedDevices({{kVendorId, kProductIdWireless, kConfigUsagePage, kConfigUsage, 1,
+                                    QStringLiteral("/dev/hidraw_mock"), QStringLiteral("Telink MS963WB"),
+                                    QStringLiteral("TLSR8278"), true}});
+        mock->setFeatureResponse(0x80, {0x07, 0x80, 0x02, 0x05, 0, 0, 0, 0});
+        mock->setFeatureResponse(0x81, {0x07, 0x81, 0x02, 0, 0, 0, 0, 0});
+        mock->setFeatureResponse(0x82, {0x07, 0x82, 0x02, 0, 0, 0, 0, 0});
+        mock->setFeatureResponse(0x83, {0x07, 0x83, 0x00, 0, 0, 0, 0, 0});
+        // Firmware-reset corrupt DPI table: {0, 300, 400, 500, 600, 700}
+        mock->setFeatureResponse(0x84, {0x07, 0x84, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05});
+        mock->setFeatureResponse(0x86, {0x07, 0x86, 0x04, 0x00, 0, 0, 0, 0});
+
+        MainWindow win(tmp.path(), std::move(mockPtr));
+        const std::array<uint16_t, kDpiStageCount> expectedDpi{800, 1600, 2400, 3200, 4800, 8000};
+        QCOMPARE(win.model().activeProfile().dpiValues, expectedDpi);
+
+        // Explicit syncFromDevice must preserve the user's DPI table
+        QSignalSpy spy(&win, &MainWindow::syncFinished);
+        win.syncFromDevice();
+        QVERIFY(spy.wait(3000));
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(spy.at(0).at(0).toBool(), true);
+        QCOMPARE(win.model().activeProfile().dpiValues, expectedDpi);
+        QCOMPARE(win.performanceTab()->dpiValue(0), uint16_t{800});
+        QCOMPARE(win.performanceTab()->dpiValue(5), uint16_t{8000});
+        QCOMPARE(win.model().activeProfile().activeDpiStage, uint8_t{2});
+
+        // Subsequent periodic poll with the same corrupt DPI table must NOT loop or overwrite
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+        win.pollDeviceStatusOnce();
+        QTest::qWait(120);
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(win.model().activeProfile().dpiValues, expectedDpi);
     }
 
     void testAboutMenuAndDisclaimerTranslations() {

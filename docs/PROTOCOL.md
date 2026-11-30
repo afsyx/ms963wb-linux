@@ -42,7 +42,7 @@ Tüm Feature paketleri **8 bayt** uzunluğundadır: `[0x07, CMD, B2, B3, B4, B5,
 | Yaz | `0x05` | Tuş haritası transfer başlığı (2 parça × 32B) | `[07, 05, 02, idx, len, 00, 00, 00]` → 10ms → Output 33B → 50ms |
 | Yaz | `0x06` | Fire Speed ayarla | `[07, 06, lo, hi, 00, 00, 00, 00]` (`val = min(ms/10, 300)`) |
 | Yaz | `0x07` | Makro transfer başlığı (9 parça × 32B) | `[07, 07, 09, idx, len, slot, 00, 00]` → 10ms → Output 33B → 50ms |
-| Yaz | `0xFA` | Değişiklikleri Flash belleğe kaydet (Commit) | `[07, FA, 00, 00, 00, 00, 00, 00]` + 20 ms bekle |
+| Yaz | `0xFA` | Değişiklikleri Flash belleğe kaydet (Commit) | `[07, FA, 00, 00, 00, 00, 00, 00]` + 250 ms bekle |
 | Oku | `0x80` | Firmware sürümü oku | Set `[07, 80, ...]` → 10ms → Get → `ver = B2*10 + B3` |
 | Oku | `0x81` | Polling Rate oku | Set `[07, 81, ...]` → 10ms → Get → `rate = B2` |
 | Oku | `0x82` | Aktif DPI kademesini oku (cihazda doğrulandı) | Set `[07, 82, ...]` → 10ms → Get → `stage = B2` (`0..5`) |
@@ -56,10 +56,10 @@ Tüm Feature paketleri **8 bayt** uzunluğundadır: `[0x07, CMD, B2, B3, B4, B5,
 3. `WriteKeyMap(64B)` (2 × 32B parça: `SetFeature(0x05)` + 10ms + `SetOutputReport(33B)` + 50ms) + 50 ms bekle
 4. `SetFeature(0x03, ledMode)` + 20 ms bekle
 5. `SetFeature(0x04, dpi[0..5])` + 50 ms bekle
-6. `SetFeature(0x02, stage, stage)` (Aktif DPI kademesi) + 20 ms bekle
-7. `SetFeature(0x01, pollingRate)` + 20 ms bekle
-8. `SetFeature(0x06, fireSpeed/10)` + 20 ms bekle
-9. `SetFeature(0xFA)` (Commit) + 20 ms bekle
+6. `SetFeature(0x01, pollingRate)` + 20 ms bekle
+7. `SetFeature(0x06, fireSpeed/10)` + 20 ms bekle
+8. `SetFeature(0x02, stage, stage)` (Aktif DPI kademesi) + 20 ms bekle
+9. `SetFeature(0xFA)` (Commit) + 250 ms bekle
 
 **Önemli (cihaz üzerinde doğrulandı):** `0x02` komutu `stage ∈ 0..5` değerini (`0` = Kırmızı, `1` = Yeşil, `2` = Mavi, `3` = Pembe, `4` = Sarı, `5` = Turkuaz) farenin aktif DPI kademesi olarak seçer. `0x04` (DPI tablosu) sonrasında `0x02` gönderilmezse cihaz varsayılan olarak Kademe 2 / Yeşil'e döner; gönderildiğinde seçili kademeye geçer ve sonraki uygulamalarda da o kademede kalır. Anahtar ve makro adımları (2, 3) yalnızca tuş haritası yazımı istendiğinde uygulanır.
 

@@ -35,6 +35,7 @@
 #include <QTabWidget>
 #include <QThread>
 #include <QVBoxLayout>
+#include <algorithm>
 
 namespace ms963wb {
 
@@ -349,6 +350,9 @@ void MainWindow::applyProfileNow(bool includeKeyMap) {
                         lastDeviceStatus_->fireSpeedMs = profileCopy.fireSpeedMs;
                         lastDeviceStatus_->ledMode = profileCopy.ledMode;
                     }
+                    if (pollTimer_ && pollTimer_->isActive()) {
+                        pollTimer_->start();
+                    }
                 }
                 setControlsBusy(false);
                 const QString msg = ok ? TR(u"Ayarlar yerel olarak kaydedildi ve fareye uygulandı.")
@@ -417,11 +421,22 @@ void MainWindow::syncFromDeviceInternal(bool silent) {
                     setControlsBusy(false);
                 }
                 if (ok) {
-                    const bool changed = !lastDeviceStatus_.has_value() || (*lastDeviceStatus_ != st);
-                    lastDeviceStatus_ = st;
+                    const bool dpiTableValid = std::all_of(
+                        st.dpiValues.begin(), st.dpiValues.end(),
+                        [](uint16_t v) { return v >= 300; });
+                    DeviceStatus effectiveSt = st;
+                    if (!dpiTableValid) {
+                        effectiveSt.dpiValues = lastDeviceStatus_.has_value()
+                                                    ? lastDeviceStatus_->dpiValues
+                                                    : model_.activeProfile().dpiValues;
+                    }
+                    const bool changed = !lastDeviceStatus_.has_value() || (*lastDeviceStatus_ != effectiveSt);
+                    lastDeviceStatus_ = effectiveSt;
                     if (!silent || changed) {
                         auto& p = model_.activeProfile();
-                        p.dpiValues = st.dpiValues;
+                        if (dpiTableValid) {
+                            p.dpiValues = st.dpiValues;
+                        }
                         p.activeDpiStage = st.activeDpiStage;
                         p.pollingRate = st.pollingRate;
                         p.lod = st.lod;
