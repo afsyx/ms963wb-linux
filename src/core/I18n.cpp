@@ -230,6 +230,8 @@ const Entry kEntries[] = {
      u"Read from the device (FW v%1)."},
     {u"Cihazdan okuma hatası: %1",
      u"Device read error: %1"},
+    {u"Faredeki DPI tablosu sıfırlanmış görünüyor; kayıtlı DPI değerleri yeniden yazılıyor.",
+     u"The mouse's DPI table looks reset; rewriting the saved DPI values."},
     {u"Profil dosyası okunamadı (%1)",
      u"Could not read profile file (%1)"},
     {u"Aktif profil fabrika varsayılanlarına sıfırlandı.",

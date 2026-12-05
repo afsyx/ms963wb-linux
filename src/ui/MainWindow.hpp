@@ -82,6 +82,7 @@ private:
     bool deviceAccessible_ = false;
     bool workerBusy_ = false;
     bool pendingQuickApply_ = false;
+    qint64 lastDpiRepairMs_ = 0;
     bool keyMapDirty_ = true;  // açılışta ilk Uygula tuş haritasını da yazar (cihazdaki eski atamalar temizlenir)
     QThread* activeWorker_ = nullptr;
     std::optional<DeviceStatus> lastDeviceStatus_;

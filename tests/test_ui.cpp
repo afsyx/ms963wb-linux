@@ -282,7 +282,7 @@ private slots:
                                     QStringLiteral("TLSR8278"), true}});
         mock->setFeatureResponse(0x80, {0x07, 0x80, 0x02, 0x05, 0, 0, 0, 0});  // fw 25
         mock->setFeatureResponse(0x81, {0x07, 0x81, 0x01, 0, 0, 0, 0, 0});     // 1000Hz
-        mock->setFeatureResponse(0x82, {0x07, 0x82, 0x01, 0, 0, 0, 0, 0});     // LOD 1
+        mock->setFeatureResponse(0x82, {0x07, 0x82, 0x01, 0, 0, 0, 0, 0});     // aktif kademe 1
         mock->setFeatureResponse(0x83, {0x07, 0x83, 0x03, 0, 0, 0, 0, 0});     // FlowWater
         mock->setFeatureResponse(0x84, {0x07, 0x84, 0x04, 0x0A, 0x12, 0x1E, 0x2E, 0x4E});
         mock->setFeatureResponse(0x86, {0x07, 0x86, 0x08, 0x00, 0, 0, 0, 0});  // 80ms
@@ -298,7 +298,8 @@ private slots:
         QCOMPARE(win.performanceTab()->activeDpiStage(), uint8_t{1});
         QVERIFY(win.performanceTab()->dpiStageButton(1)->isChecked());
         QCOMPARE(win.performanceTab()->pollingRate(), PollingRate::Hz1000);
-        QCOMPARE(win.performanceTab()->lod(), uint8_t{1});
+        // 0x82 baytı aktif kademedir, LOD değil: LOD cihazdan okunmaz, modeldeki değer kalır.
+        QCOMPARE(win.performanceTab()->lod(), uint8_t{2});
         QCOMPARE(win.performanceTab()->fireSpeedMs(), uint16_t{80});
         QCOMPARE(win.ledTab()->ledMode(), LedMode::FlowWater);
 
@@ -471,6 +472,65 @@ private slots:
         QTest::qWait(120);
         QCOMPARE(spy.count(), 1);
         QCOMPARE(win.model().activeProfile().dpiValues, expectedDpi);
+
+        // Bozuk tablo görülünce kayıtlı DPI tablosu fareye yeniden yazılmış olmalı (yalnız bir kez).
+        QTRY_VERIFY_WITH_TIMEOUT(
+            std::any_of(mock->recordedPackets().begin(), mock->recordedPackets().end(),
+                        [](const RecordedPacket& p) {
+                            return p.kind == RecordedPacket::Kind::SetFeature &&
+                                   p.data == std::vector<uint8_t>{0x07, 0x04, 6, 14, 22, 30, 46, 78};
+                        }),
+            3000);
+        const auto dpiWrites = [&]() {
+            return std::count_if(mock->recordedPackets().begin(), mock->recordedPackets().end(),
+                                 [](const RecordedPacket& p) {
+                                     return p.kind == RecordedPacket::Kind::SetFeature && p.data.size() > 1 &&
+                                            p.data[1] == 0x04;
+                                 });
+        };
+        QTest::qWait(400);
+        const auto writesAfterRepair = dpiWrites();
+        win.pollDeviceStatusOnce();
+        QTest::qWait(400);
+        QCOMPARE(dpiWrites(), writesAfterRepair);  // 30 sn içinde tekrar yazma döngüsü yok
+    }
+
+    void testOwnApplyIsNotReportedAsExternalChange() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+
+        auto mockPtr = std::make_unique<MockTransport>();
+        MockTransport* mock = mockPtr.get();
+        mock->setSimulatedDevices({{kVendorId, kProductIdWireless, kConfigUsagePage, kConfigUsage, 1,
+                                    QStringLiteral("/dev/hidraw_mock"), QStringLiteral("Telink MS963WB"),
+                                    QStringLiteral("TLSR8278"), true}});
+        mock->setFeatureResponse(0x80, {0x07, 0x80, 0x02, 0x05, 0, 0, 0, 0});
+        mock->setFeatureResponse(0x81, {0x07, 0x81, 0x02, 0, 0, 0, 0, 0});
+        mock->setFeatureResponse(0x82, {0x07, 0x82, 0x00, 0, 0, 0, 0, 0});
+        mock->setFeatureResponse(0x83, {0x07, 0x83, 0x00, 0, 0, 0, 0, 0});
+        mock->setFeatureResponse(0x84, {0x07, 0x84, 6, 14, 22, 30, 46, 78});
+        mock->setFeatureResponse(0x86, {0x07, 0x86, 0x04, 0x00, 0, 0, 0, 0});
+
+        MainWindow win(tmp.path(), std::move(mockPtr));
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+        QSignalSpy syncSpy(&win, &MainWindow::syncFinished);
+        win.pollDeviceStatusOnce();
+        QVERIFY(syncSpy.wait(3000));
+        QCOMPARE(syncSpy.count(), 1);
+
+        // Kullanıcı Kademe 4'e tıklar; uygulama fareye yazar, cihaz artık kademe 3'ü bildirir.
+        QSignalSpy applySpy(&win, &MainWindow::applyFinished);
+        win.performanceTab()->dpiStageButton(3)->click();
+        QVERIFY(applySpy.wait(5000));
+        QCOMPARE(applySpy.at(0).at(0).toBool(), true);
+        mock->setFeatureResponse(0x82, {0x07, 0x82, 0x03, 0, 0, 0, 0, 0});
+
+        // Sonraki yoklama bunu dışarıdan gelen değişiklik saymamalı (eskiden LOD farkı yüzünden sayıyordu).
+        win.pollDeviceStatusOnce();
+        QTest::qWait(200);
+        QCOMPARE(syncSpy.count(), 1);
+        QCOMPARE(win.performanceTab()->activeDpiStage(), uint8_t{3});
     }
 
     void testAboutMenuAndDisclaimerTranslations() {

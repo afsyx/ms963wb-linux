@@ -17,6 +17,7 @@
 #include <QClipboard>
 #include <QCloseEvent>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QFileInfo>
 #include <QTimer>
 #include <QComboBox>
@@ -342,14 +343,15 @@ void MainWindow::applyProfileNow(bool includeKeyMap) {
                     if (sendKeyMap) {
                         keyMapDirty_ = false;
                     }
-                    if (lastDeviceStatus_.has_value()) {
-                        lastDeviceStatus_->dpiValues = profileCopy.dpiValues;
-                        lastDeviceStatus_->activeDpiStage = profileCopy.activeDpiStage;
-                        lastDeviceStatus_->pollingRate = profileCopy.pollingRate;
-                        lastDeviceStatus_->lod = profileCopy.lod;
-                        lastDeviceStatus_->fireSpeedMs = profileCopy.fireSpeedMs;
-                        lastDeviceStatus_->ledMode = profileCopy.ledMode;
-                    }
+                    // Fareye yazılanı, cihazdan geri okunacağı biçimde "bilinen durum" yap; yoksa sonraki
+                    // yoklama uygulamanın kendi değişikliğini dışarıdan gelmiş sanıp modeli yeniden yükler.
+                    DeviceStatus expected = lastDeviceStatus_.value_or(DeviceStatus{});
+                    expected.dpiValues = Protocol::deviceDpiTable(profileCopy.dpiValues);
+                    expected.activeDpiStage = profileCopy.activeDpiStage;
+                    expected.pollingRate = profileCopy.pollingRate;
+                    expected.fireSpeedMs = std::min<uint16_t>(profileCopy.fireSpeedMs / 10, 30) * 10;
+                    expected.ledMode = profileCopy.ledMode;
+                    lastDeviceStatus_ = expected;
                     if (pollTimer_ && pollTimer_->isActive()) {
                         pollTimer_->start();
                     }
@@ -421,25 +423,41 @@ void MainWindow::syncFromDeviceInternal(bool silent) {
                     setControlsBusy(false);
                 }
                 if (ok) {
+                    // Ham 0 kodu (çok düşük DPI) içeren tablo bozuk sayılır (cihazda [0,1,2,3,4,5] gözlendi).
                     const bool dpiTableValid = std::all_of(
                         st.dpiValues.begin(), st.dpiValues.end(),
                         [](uint16_t v) { return v >= 300; });
                     DeviceStatus effectiveSt = st;
+                    // 0x82 yanıtındaki bayt LOD değil aktif kademedir; LOD karşılaştırmaya katılmaz.
+                    effectiveSt.lod = lastDeviceStatus_.has_value() ? lastDeviceStatus_->lod
+                                                                    : model_.activeProfile().lod;
                     if (!dpiTableValid) {
                         effectiveSt.dpiValues = lastDeviceStatus_.has_value()
                                                     ? lastDeviceStatus_->dpiValues
-                                                    : model_.activeProfile().dpiValues;
+                                                    : Protocol::deviceDpiTable(model_.activeProfile().dpiValues);
                     }
                     const bool changed = !lastDeviceStatus_.has_value() || (*lastDeviceStatus_ != effectiveSt);
                     lastDeviceStatus_ = effectiveSt;
-                    if (!silent || changed) {
+                    const bool userPending = pendingQuickApply_;
+                    if (!dpiTableValid && deviceAccessible_) {
+                        // Farenin DPI tablosu sıfırlanmış: bilinen tabloyu bir kez yeniden yaz (en çok 30 sn'de bir).
+                        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+                        if (now - lastDpiRepairMs_ > 30000) {
+                            lastDpiRepairMs_ = now;
+                            pendingQuickApply_ = true;
+                            statusBar()->showMessage(
+                                TR(u"Faredeki DPI tablosu sıfırlanmış görünüyor; kayıtlı DPI değerleri yeniden yazılıyor."),
+                                5000);
+                        }
+                    }
+                    // Kullanıcının henüz yazılmamış bir tıklaması bekliyorsa modeli cihazdaki eski değerle ezme.
+                    if ((!silent || changed) && !userPending) {
                         auto& p = model_.activeProfile();
                         if (dpiTableValid) {
                             p.dpiValues = st.dpiValues;
                         }
                         p.activeDpiStage = st.activeDpiStage;
                         p.pollingRate = st.pollingRate;
-                        p.lod = st.lod;
                         p.fireSpeedMs = st.fireSpeedMs;
                         p.ledMode = st.ledMode;
                         performanceTab_->reloadFromModel();
@@ -530,7 +548,7 @@ void MainWindow::onExportProfileClicked() {
 
 QString MainWindow::aboutText() {
     const QString ver = QCoreApplication::applicationVersion().isEmpty()
-                            ? QStringLiteral("1.0.0")
+                            ? QStringLiteral(MS963WB_VERSION)
                             : QCoreApplication::applicationVersion();
     return QStringLiteral("<h3>%1 %2</h3>"
                           "<ol>"

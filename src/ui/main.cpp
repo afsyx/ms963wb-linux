@@ -50,7 +50,7 @@ int main(int argc, char* argv[]) {
 
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("havit-ms963wb"));
-    app.setApplicationVersion(QStringLiteral("1.0.0"));
+    app.setApplicationVersion(QStringLiteral(MS963WB_VERSION));
     ms963wb::setLanguage(detectLanguage());
 
     QCommandLineParser parser;

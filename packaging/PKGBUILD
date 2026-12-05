@@ -1,5 +1,5 @@
 pkgname=havit-ms963wb
-pkgver=1.0.0
+pkgver=1.0.1
 pkgrel=1
 pkgdesc="Resmi olmayan topluluk yazılımı: Qt6/C++20 Linux kontrol uygulaması, MS963WB oyuncu faresi için"
 arch=('x86_64')

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(havit-ms963wb VERSION 1.0.0 LANGUAGES CXX)
+project(havit-ms963wb VERSION 1.0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -42,6 +42,7 @@ add_library(ms963wb_ui STATIC
 )
 target_include_directories(ms963wb_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(ms963wb_ui PUBLIC ms963wb Qt6::Widgets)
+target_compile_definitions(ms963wb_ui PUBLIC MS963WB_VERSION="${PROJECT_VERSION}")
 target_compile_options(ms963wb_ui PRIVATE ${MS963WB_WARNINGS})
 
 # GUI application

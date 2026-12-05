@@ -218,14 +218,8 @@ std::vector<PacketStep> buildSequence(const MouseProfile& profile,
     addFeature(Protocol::makeLedPacket(profile.ledMode), QStringLiteral("LED efekti (0x03)"));
     // Cihazda ham 0 "kapalı kademe" değil, çok düşük bir DPI üretir (cihazda gözlendi). Kapalı kademeler
     // bu yüzden yazılmaz: yerlerine en yakın açık kademenin değeri konur (hepsi kapalıysa varsayılan).
-    auto dpiToSend = profile.dpiValues;
-    {
-        uint16_t last = 0;
-        for (uint16_t v : dpiToSend) { if (v > 0) { last = v; break; } }
-        if (last == 0) last = 800;
-        for (auto& v : dpiToSend) { if (v > 0) last = v; else v = last; }
-    }
-    addFeature(Protocol::makeDpiPacket(dpiToSend), QStringLiteral("DPI kademeleri (0x04)"));
+    addFeature(Protocol::makeDpiPacket(Protocol::deviceDpiTable(profile.dpiValues)),
+               QStringLiteral("DPI kademeleri (0x04)"));
     addFeature(Protocol::makePollingRatePacket(profile.pollingRate),
                QStringLiteral("Polling rate (0x01)"));
     addFeature(Protocol::makeFireSpeedPacket(profile.fireSpeedMs),
@@ -278,6 +272,17 @@ uint8_t Protocol::encodeDpi(uint16_t dpi) {
 uint16_t Protocol::decodeDpi(uint8_t raw) {
     if (raw == 0) return 0;
     return static_cast<uint16_t>((static_cast<unsigned>(raw) + 2) * 100);
+}
+
+std::array<uint16_t, kDpiStageCount> Protocol::deviceDpiTable(const std::array<uint16_t, kDpiStageCount>& dpi) {
+    auto out = dpi;
+    uint16_t last = 0;
+    for (uint16_t v : out) { if (v > 0) { last = v; break; } }
+    if (last == 0) last = 800;
+    for (auto& v : out) { if (v > 0) last = v; else v = last; }
+    // Cihazdan geri okununca aynı değer çıksın diye kodlama yuvarlamasından geçir.
+    for (auto& v : out) v = decodeDpi(encodeDpi(v));
+    return out;
 }
 
 size_t Protocol::hardwareSlotForUiButton(size_t uiIndex) {

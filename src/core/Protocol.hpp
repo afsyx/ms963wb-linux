@@ -25,6 +25,8 @@ public:
     // DPI conversion: raw == 0 -> disabled (0 DPI); raw >= 1 -> (raw + 2) * 100
     static uint8_t encodeDpi(uint16_t dpi);
     static uint16_t decodeDpi(uint8_t raw);
+    // Fareye yazılacak DPI tablosu: kapalı (0) kademeler en yakın açık kademenin değeriyle doldurulur.
+    static std::array<uint16_t, kDpiStageCount> deviceDpiTable(const std::array<uint16_t, kDpiStageCount>& dpi);
 
     // Hardware button slot index mapping (UI 3 <-> HW 4, UI 4 <-> HW 3)
     static size_t hardwareSlotForUiButton(size_t uiIndex);

@@ -21,7 +21,8 @@ ctest --test-dir "${BUILD_DIR}" --output-on-failure
 DESTDIR="${APPDIR}" cmake --install "${BUILD_DIR}"
 
 # 3. Copy only minimal required Qt6 plugins (avoid KDE kimg_* bloat & optional deps)
-QT_PLUGINS_DIR="$(qmake6 -query QT_INSTALL_PLUGINS)"
+QMAKE_BIN="${QMAKE:-$(command -v qmake6 || command -v qmake)}"
+QT_PLUGINS_DIR="$("${QMAKE_BIN}" -query QT_INSTALL_PLUGINS)"
 mkdir -p "${APPDIR}/usr/plugins"
 
 copy_plugin_dir() {
