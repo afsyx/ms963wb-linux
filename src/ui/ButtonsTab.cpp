@@ -265,12 +265,13 @@ ButtonsTab::ButtonsTab(DeviceModel* model, QWidget* parent)
 
     // Orta tuş çift basma filtresi (ayrı servis; varsayılan kapalı)
     bounceCheck_ = new QCheckBox(
-        TR(u"Orta tuş çift basma filtresi (ayrı arka plan servisi)"), this);
+        TR(u"Orta tuşun kendiliğinden çift basmasını engelle (arka plan servisi)"), this);
     bounceCheck_->setChecked(HoldService::bounceEnabled());
     auto* bounceHint = new QLabel(
-        TR(u"Bazı farelerde orta tuşa basınca bırakmadan sonra sahte ikinci basış oluşur. Bu filtre 40 ms içindeki "
-           u"sahte tekrarları yok sayar; yalnız orta tuşu etkiler, sol ve sağ tuşa dokunmaz. Gerçek çift tıklamanızı "
-           u"etkilemez, emin değilseniz kapalı bırakın."),
+        TR(u"Yalnızca orta tuşu etkiler. Yıpranmış bir orta tuş, bırakıldıktan birkaç milisaniye sonra kendiliğinden "
+           u"ikinci bir basış sinyali gönderebilir; tek tıklama çift algılanır. Bu filtre bırakmayı izleyen 40 ms "
+           u"içindeki basışları yok sayar. Bu süre bilinçli bir tıklama için fazla kısa olduğundan yalnızca bu fiziksel "
+           u"tekrarı engeller, normal kullanımı etkilemez."),
         this);
     bounceHint->setWordWrap(true);
     bounceHint->setEnabled(false);
