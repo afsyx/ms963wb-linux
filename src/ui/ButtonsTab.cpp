@@ -268,7 +268,7 @@ ButtonsTab::ButtonsTab(DeviceModel* model, QWidget* parent)
         TR(u"Orta tuşun kendiliğinden çift basmasını engelle (arka plan servisi)"), this);
     bounceCheck_->setChecked(HoldService::bounceEnabled());
     auto* bounceHint = new QLabel(
-        TR(u"Yalnızca orta tuşu etkiler. Yıpranmış bir orta tuş, bırakıldıktan birkaç milisaniye sonra kendiliğinden "
+        TR(u"Yalnızca orta tuşu etkiler. Eskimiş ya da hatalı üretilmiş bir orta tuş, bırakıldıktan birkaç milisaniye sonra kendiliğinden "
            u"ikinci bir basış sinyali gönderebilir; tek tıklama çift algılanır. Bu filtre bırakmayı izleyen 40 ms "
            u"içindeki basışları yok sayar. Bu süre bilinçli bir tıklama için fazla kısa olduğundan yalnızca bu fiziksel "
            u"tekrarı engeller, normal kullanımı etkilemez."),
