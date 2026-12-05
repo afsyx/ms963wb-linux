@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "ui/PerformanceTab.hpp"
 #include "core/I18n.hpp"
+#include "ui/HelpButton.hpp"
 
 #include <QButtonGroup>
 #include <QColor>
@@ -55,7 +56,6 @@ PerformanceTab::PerformanceTab(DeviceModel* model, QWidget* parent)
             "QPushButton { text-align: left; padding: 4px 8px; }"
             "QPushButton:checked { font-weight: bold; border: 2px solid %1; border-radius: 4px; }")
                                .arg(QLatin1String(kStageColorHex[i])));
-        btn->setToolTip(TR(u"Tıklayınca fare anında bu DPI kademesine geçer."));
         dpiStageGroup_->addButton(btn, static_cast<int>(i));
         dpiStageButtons_[i] = btn;
 
@@ -81,11 +81,10 @@ PerformanceTab::PerformanceTab(DeviceModel* model, QWidget* parent)
         }
         emit activeDpiStageActivated(static_cast<uint8_t>(id));
     });
-    auto* dpiNote = new QLabel(TR(u"Bir kademe düğmesine tıklayınca fare anında o DPI kademesine geçer. "
-        u"Farede her kademenin ışık rengi sabittir; kullanmak istemediğin bir kademenin DPI değerini komşusuyla aynı yapabilirsin."), dpiBox);
-    dpiNote->setWordWrap(true);
-    dpiNote->setEnabled(false);
-    dpiGrid->addWidget(dpiNote, static_cast<int>((kDpiStageCount + 1) / 2), 0, 1, 4);
+    // Açıklama: ızgaranın sağ üst köşesinde (?)
+    dpiGrid->addWidget(makeHelpButton(TR(u"Bir kademe düğmesine tıklayınca fare anında o DPI kademesine geçer. "
+        u"Farede her kademenin ışık rengi sabittir; kullanmak istemediğin bir kademenin DPI değerini komşusuyla aynı yapabilirsin."), dpiBox),
+        0, 4, Qt::AlignTop);
     root->addWidget(dpiBox);
 
     // Sensor / USB / Fire group
@@ -97,8 +96,9 @@ PerformanceTab::PerformanceTab(DeviceModel* model, QWidget* parent)
     pollingCombo_->addItem(QStringLiteral("250 Hz (4 ms)"), static_cast<int>(PollingRate::Hz250));
     pollingCombo_->addItem(QStringLiteral("500 Hz (2 ms)"), static_cast<int>(PollingRate::Hz500));
     pollingCombo_->addItem(QStringLiteral("1000 Hz (1 ms)"), static_cast<int>(PollingRate::Hz1000));
-    pollingCombo_->setToolTip(TR(u"Farenin bilgisayara saniyede kaç kez konum bildirdiği. Yüksek: daha akıcı imleç, biraz daha fazla işlemci/pil kullanımı. Oyun için 1000 Hz, günlük kullanım için 500 Hz yeterli."));
-    form->addRow(TR(u"Raporlama Hızı (saniyede kaç kez konum gönderir):"), pollingCombo_);
+    form->addRow(TR(u"Raporlama Hızı (saniyede kaç kez konum gönderir):"), withHelp(pollingCombo_,
+        TR(u"Farenin bilgisayara saniyede kaç kez konum bildirdiği. Yüksek: daha akıcı imleç, biraz daha fazla işlemci/pil kullanımı. Oyun için 1000 Hz, günlük kullanım için 500 Hz yeterli."),
+        hwBox));
 
     lodCombo_ = new QComboBox(hwBox);
     lodCombo_->addItem(TR(u"Seviye 0 (En Düşük)"), 0);
@@ -106,25 +106,26 @@ PerformanceTab::PerformanceTab(DeviceModel* model, QWidget* parent)
     lodCombo_->addItem(TR(u"Seviye 2 (Orta — Varsayılan)"), 2);
     lodCombo_->addItem(TR(u"Seviye 3 (Yüksek)"), 3);
     lodCombo_->setEnabled(false);
-    lodCombo_->setToolTip(TR(u"Farenin yüzeyden ne kadar kaldırılınca imleci durdurduğu. Bu sürümde desteklenmiyor; ileride eklenecek."));
-    form->addRow(TR(u"Kaldırma Mesafesi (LOD) — yakında:"), lodCombo_);
+    form->addRow(TR(u"Kaldırma Mesafesi (LOD) — yakında:"), withHelp(lodCombo_,
+        TR(u"Farenin yüzeyden ne kadar kaldırılınca imleci durdurduğu. Bu sürümde desteklenmiyor; ileride eklenecek."),
+        hwBox));
 
     fireSpeedSpin_ = new QSpinBox(hwBox);
     fireSpeedSpin_->setRange(10, 300);
     fireSpeedSpin_->setSingleStep(10);
     fireSpeedSpin_->setSuffix(QStringLiteral(" ms"));
-    fireSpeedSpin_->setToolTip(TR(u"Yalnızca \"Ateş\" (hızlı tekrar tıklama) işlevi atanmış bir tuşta geçerli: tuş basılı tutulunca tıklamalar arasındaki süre. Küçük değer = daha hızlı tıklama."));
-    form->addRow(TR(u"Ateş tuşu tıklama aralığı (yalnızca Ateş atanmış tuşta):"), fireSpeedSpin_);
+    form->addRow(TR(u"Ateş tuşu tıklama aralığı (yalnızca Ateş atanmış tuşta):"), withHelp(fireSpeedSpin_,
+        TR(u"Yalnızca \"Ateş\" (hızlı tekrar tıklama) işlevi atanmış bir tuşta geçerli: tuş basılı tutulunca tıklamalar arasındaki süre. Küçük değer = daha hızlı tıklama."),
+        hwBox));
 
     root->addWidget(hwBox);
 
-    auto* note = new QLabel(
-        TR(u"Not: İşaretçi hızı, ivmelenme ve tekerlek satır sayısı Linux'ta masaüstü ortamı "
-                       u"(KDE Sistem Ayarları → Fare) tarafından yönetilir."),
-        this);
-    note->setWordWrap(true);
-    note->setEnabled(false);
-    root->addWidget(note);
+    auto* pointerQ = new QLabel(TR(u"İşaretçi hızı ve ivmelenme ayarları nerede?"), this);
+    pointerQ->setEnabled(false);
+    root->addWidget(withHelp(pointerQ,
+        TR(u"İşaretçi hızı, ivmelenme ve tekerlek satır sayısı Linux'ta masaüstü ortamı "
+           u"(KDE Sistem Ayarları → Fare) tarafından yönetilir."),
+        this, true));
     root->addStretch();
 
     connect(pollingCombo_, &QComboBox::currentIndexChanged, this, [this]() {

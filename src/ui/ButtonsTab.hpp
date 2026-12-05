@@ -5,7 +5,6 @@
 
 #include <QWidget>
 
-class QCheckBox;
 class QComboBox;
 class QLabel;
 class QListWidget;
@@ -27,8 +26,6 @@ public:
     void selectButton(int index);
     bool isProfileValid() const;
     QString validationMessage() const;
-    bool useHoldService() const;
-    void setUseHoldService(bool enabled);
 
     static QString buttonDisplayName(size_t uiIndex);
     static QString describeBinding(const ButtonBinding& binding, const DeviceModel& model);
@@ -71,8 +68,6 @@ private:
     QComboBox* macroCombo_ = nullptr;
     QComboBox* kdeKeyCombo_ = nullptr;
 
-    QCheckBox* holdServiceCheck_ = nullptr;
-    QCheckBox* bounceCheck_ = nullptr;
     QLabel* validationLabel_ = nullptr;
     bool lastValid_ = true;
 };

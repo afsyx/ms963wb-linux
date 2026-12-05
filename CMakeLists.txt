@@ -37,6 +37,8 @@ add_library(ms963wb_ui STATIC
     src/ui/PerformanceTab.cpp
     src/ui/LedTab.cpp
     src/ui/HoldService.cpp
+    src/ui/HelpButton.cpp
+    src/ui/ServicesTab.cpp
     src/ui/SelfInstall.cpp
     src/ui/MainWindow.cpp
 )

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "ui/MacroTab.hpp"
 #include "core/I18n.hpp"
+#include "ui/HelpButton.hpp"
 #include "core/KeyCodes.hpp"
 #include "core/Protocol.hpp"
 
@@ -178,14 +179,10 @@ MacroTab::MacroTab(DeviceModel* model, QWidget* parent)
     hwUsageBar_->setMaximumHeight(14);
     hwRow->addWidget(hwUsageLabel_);
     hwRow->addWidget(hwUsageBar_, 1);
+    hwRow->addWidget(makeHelpButton(
+        TR(u"Uzun gecikmeli donanım makroları 2.4 GHz kablosuz modda donanım kısıtı nedeniyle kararsız olabilir; kablolu USB bağlantısında tutarlı çalışır."),
+        rightBox));
     rightLay->addLayout(hwRow);
-
-    auto* wirelessNote = new QLabel(
-        TR(u"Not: Uzun gecikmeli donanım makroları 2.4 GHz kablosuz modda donanım kısıtı nedeniyle kararsız olabilir; kablolu USB bağlantısında tutarlı çalışır."),
-        rightBox);
-    wirelessNote->setWordWrap(true);
-    wirelessNote->setEnabled(false);
-    rightLay->addWidget(wirelessNote);
 
     split->addWidget(rightBox, 2);
 

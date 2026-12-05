@@ -23,6 +23,7 @@ namespace ms963wb {
 
 class ButtonsTab;
 class LedTab;
+class ServicesTab;
 class MacroTab;
 class PerformanceTab;
 
@@ -37,6 +38,7 @@ public:
 
     DeviceModel& model() { return model_; }
     ButtonsTab* buttonsTab() const { return buttonsTab_; }
+    ServicesTab* servicesTab() const { return servicesTab_; }
     MacroTab* macroTab() const { return macroTab_; }
     PerformanceTab* performanceTab() const { return performanceTab_; }
     LedTab* ledTab() const { return ledTab_; }
@@ -95,6 +97,7 @@ private:
 
     QTabWidget* tabs_ = nullptr;
     ButtonsTab* buttonsTab_ = nullptr;
+    ServicesTab* servicesTab_ = nullptr;
     MacroTab* macroTab_ = nullptr;
     PerformanceTab* performanceTab_ = nullptr;
     LedTab* ledTab_ = nullptr;

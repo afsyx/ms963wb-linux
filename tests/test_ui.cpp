@@ -10,6 +10,7 @@
 #include "ui/MainWindow.hpp"
 #include "ui/PerformanceTab.hpp"
 #include "ui/SelfInstall.hpp"
+#include "ui/ServicesTab.hpp"
 
 #include <QAction>
 #include <QKeyEvent>
@@ -340,12 +341,12 @@ private slots:
                                     QStringLiteral("TLSR8278"), true}});
 
         MainWindow win(tmp.path(), std::move(mockPtr));
-        QVERIFY(win.buttonsTab()->useHoldService());
+        QVERIFY(win.servicesTab()->useHoldService());
         QVERIFY(win.model().useHoldService());
 
         // Assign Ctrl+C to Forward button (UI 3 -> HW slot 4, offset 16 in 64-byte keymap)
         win.model().activeProfile().buttons[3] = {ButtonFuncId::KeyCombo, 0, ModCtrl, 0x06, 0};
-        win.buttonsTab()->setUseHoldService(false);
+        win.servicesTab()->setUseHoldService(false);
         QVERIFY(!win.model().useHoldService());
 
         QSignalSpy spy(&win, &MainWindow::applyFinished);

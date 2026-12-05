@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "ui/ButtonsTab.hpp"
-#include "ui/HoldService.hpp"
 #include "core/I18n.hpp"
 #include "ui/ComboDialog.hpp"
+#include "ui/HelpButton.hpp"
 
-#include <QCheckBox>
 #include <QComboBox>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QMessageBox>
-#include <QSignalBlocker>
 #include <QListWidget>
 #include <QPushButton>
 #include <QStackedWidget>
@@ -235,48 +232,16 @@ ButtonsTab::ButtonsTab(DeviceModel* model, QWidget* parent)
     for (size_t i = 0; i < presets.size(); ++i) {
         kdeKeyCombo_->addItem(TR(presets[i].label), static_cast<int>(i));
     }
-    kdeForm->addRow(TR(u"Hazır Tuş:"), kdeKeyCombo_);
-    pKdeLayout->addLayout(kdeForm);
-    auto* kdeHint = new QLabel(
+    kdeForm->addRow(TR(u"Hazır Tuş:"), withHelp(kdeKeyCombo_,
         TR(u"Yan tuşları KDE Plasma / KWin Global Kısayollar ekranında görünür kılmak için "
-                       u"F24/F23 (sondan başlayarak) veya yedek Ctrl+Alt+Shift kombinasyonlarını atayabilirsiniz."),
-        pKde);
-    kdeHint->setWordWrap(true);
-    kdeHint->setEnabled(false);
-    pKdeLayout->addWidget(kdeHint);
+           u"F24/F23 (sondan başlayarak) veya yedek Ctrl+Alt+Shift kombinasyonlarını atayabilirsiniz."),
+        pKde));
+    pKdeLayout->addLayout(kdeForm);
     pKdeLayout->addStretch();
     stack_->addWidget(pKde);
 
     rightLayout->addStretch();
     split->addWidget(rightBox, 2);
-
-    // Key-hold background service preference
-    holdServiceCheck_ = new QCheckBox(
-        TR(u"Klavye tuşlarında gerçek basılı tutma (havit-hold systemd servisi)"), this);
-    holdServiceCheck_->setChecked(true);
-    auto* holdHint = new QLabel(
-        TR(u"İşaretliyken klavye atanan tuşlar basılı tutulduğunda tuş basılı kalır. "
-           u"Kapatılırsa atama doğrudan fareye yazılır (tek vuruş)."),
-        this);
-    holdHint->setWordWrap(true);
-    holdHint->setEnabled(false);
-    root->addWidget(holdServiceCheck_);
-    root->addWidget(holdHint);
-
-    // Orta tuş çift basma filtresi (ayrı servis; varsayılan kapalı)
-    bounceCheck_ = new QCheckBox(
-        TR(u"Orta tuşun kendiliğinden çift basmasını engelle (havit-bounce systemd servisi)"), this);
-    bounceCheck_->setChecked(HoldService::bounceEnabled());
-    auto* bounceHint = new QLabel(
-        TR(u"Yalnızca orta tuşu etkiler. Eskimiş ya da hatalı üretilmiş bir orta tuş, bırakıldıktan birkaç milisaniye sonra kendiliğinden "
-           u"ikinci bir basış sinyali gönderebilir; tek tıklama çift algılanır. Bu filtre bırakmayı izleyen 40 ms "
-           u"içindeki basışları yok sayar. Bu süre bilinçli bir tıklama için fazla kısa olduğundan yalnızca bu fiziksel "
-           u"tekrarı engeller, normal kullanımı etkilemez."),
-        this);
-    bounceHint->setWordWrap(true);
-    bounceHint->setEnabled(false);
-    root->addWidget(bounceCheck_);
-    root->addWidget(bounceHint);
 
     // Validation banner
     validationLabel_ = new QLabel(this);
@@ -309,20 +274,6 @@ ButtonsTab::ButtonsTab(DeviceModel* model, QWidget* parent)
         if (!updatingUi_) applyEditorSelection();
     });
     connect(comboCaptureBtn_, &QPushButton::clicked, this, &ButtonsTab::onCaptureComboClicked);
-    connect(bounceCheck_, &QCheckBox::toggled, this, [this](bool checked) {
-        if (updatingUi_) return;
-        QString msg;
-        if (!HoldService::setBounce(checked, &msg)) {
-            QMessageBox::warning(this, TR(u"Orta tuş filtresi"), msg);
-            const QSignalBlocker block(bounceCheck_);
-            bounceCheck_->setChecked(HoldService::bounceEnabled());
-        }
-    });
-    connect(holdServiceCheck_, &QCheckBox::toggled, this, [this](bool checked) {
-        if (updatingUi_ || !model_) return;
-        model_->setUseHoldService(checked);
-        emit profileModified();
-    });
 
     reloadFromModel();
 }
@@ -376,11 +327,6 @@ ButtonsTab::CategoryPage ButtonsTab::categoryForBinding(const ButtonBinding& bin
 void ButtonsTab::reloadFromModel() {
     refreshMacroList();
     updateListLabels();
-    if (model_ && holdServiceCheck_) {
-        updatingUi_ = true;
-        holdServiceCheck_->setChecked(model_->useHoldService());
-        updatingUi_ = false;
-    }
     const int row = buttonList_->currentRow() >= 0 ? buttonList_->currentRow() : 0;
     buttonList_->setCurrentRow(row);
     populateEditorForButton(row);
@@ -422,19 +368,6 @@ bool ButtonsTab::isProfileValid() const {
 
 QString ButtonsTab::validationMessage() const {
     return validationLabel_->text();
-}
-
-bool ButtonsTab::useHoldService() const {
-    return holdServiceCheck_ ? holdServiceCheck_->isChecked() : true;
-}
-
-void ButtonsTab::setUseHoldService(bool enabled) {
-    if (holdServiceCheck_) {
-        holdServiceCheck_->setChecked(enabled);
-    }
-    if (model_) {
-        model_->setUseHoldService(enabled);
-    }
 }
 
 void ButtonsTab::populateEditorForButton(int index) {

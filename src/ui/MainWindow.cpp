@@ -6,6 +6,7 @@
 #include "core/Protocol.hpp"
 #include "ui/ButtonsTab.hpp"
 #include "ui/HoldService.hpp"
+#include "ui/ServicesTab.hpp"
 #include "ui/SelfInstall.hpp"
 #include "ui/LedTab.hpp"
 #include "ui/MacroTab.hpp"
@@ -33,6 +34,7 @@
 #include <QSettings>
 #include <QStatusBar>
 #include <QStyle>
+#include <QScrollArea>
 #include <QTabWidget>
 #include <QThread>
 #include <QVBoxLayout>
@@ -85,21 +87,33 @@ MainWindow::MainWindow(const QString& configDir,
     topBar->addWidget(applyBtn_);
     root->addLayout(topBar);
 
-    // Tabs (all 4 functional)
+    // Tabs
     tabs_ = new QTabWidget(central);
     buttonsTab_ = new ButtonsTab(&model_, tabs_);
     macroTab_ = new MacroTab(&model_, tabs_);
     performanceTab_ = new PerformanceTab(&model_, tabs_);
     ledTab_ = new LedTab(&model_, tabs_);
-    tabs_->addTab(buttonsTab_, TR(u"Tuşlar"));
-    tabs_->addTab(macroTab_, TR(u"Makro"));
-    tabs_->addTab(performanceTab_, TR(u"Performans"));
-    tabs_->addTab(ledTab_, QStringLiteral("LED"));
-    // Açılır listelerin içerikten hesaplanan minimumu en uzun seçenek kadar olup pencerenin daralmasını
-    // engelliyordu. Açık bir minimum (~14 karakter) verilince yerleşim onu kullanır; normal boyuttaki
-    // genişlik (sizeHint) değişmez.
-    for (auto* combo : tabs_->findChildren<QComboBox*>()) {
-        combo->setMinimumWidth(combo->fontMetrics().averageCharWidth() * 14 + 40);
+    servicesTab_ = new ServicesTab(&model_, tabs_);
+    const std::pair<QWidget*, QString> pages[] = {
+        {buttonsTab_, TR(u"Tuşlar")}, {macroTab_, TR(u"Makro")}, {performanceTab_, TR(u"Performans")},
+        {ledTab_, QStringLiteral("LED")}, {servicesTab_, TR(u"Servisler")}};
+    for (const auto& [page, title] : pages) {
+        // Açılır listelerin içerikten hesaplanan minimumu en uzun seçenek kadar olup pencerenin daralmasını
+        // engelliyordu. Açık bir minimum (~14 karakter) verilince yerleşim onu kullanır; normal boyuttaki
+        // genişlik (sizeHint) değişmez.
+        for (auto* combo : page->findChildren<QComboBox*>()) {
+            combo->setMinimumWidth(combo->fontMetrics().averageCharWidth() * 14 + 40);
+        }
+        // Dikey kaydırma: pencere içerikten kısa olunca sekme kayar, böylece pencere dikeyde serbestçe
+        // küçülebilir. Yatay kaydırma kapalı; genişlik alt sınırı sayfanın kendi minimumu kalır.
+        auto* scroll = new QScrollArea(tabs_);
+        scroll->setWidgetResizable(true);
+        scroll->setFrameShape(QFrame::NoFrame);
+        scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        scroll->setWidget(page);
+        scroll->setMinimumWidth(page->minimumSizeHint().width() +
+                                scroll->style()->pixelMetric(QStyle::PM_ScrollBarExtent));
+        tabs_->addTab(scroll, title);
     }
 
     root->addWidget(tabs_, 1);
@@ -124,6 +138,7 @@ MainWindow::MainWindow(const QString& configDir,
     connect(macroTab_, &MacroTab::macrosChanged, buttonsTab_, &ButtonsTab::refreshMacroList);
     connect(macroTab_, &MacroTab::macrosChanged, this, [this]() { keyMapDirty_ = true; });
     connect(buttonsTab_, &ButtonsTab::profileModified, this, [this]() { keyMapDirty_ = true; });
+    connect(servicesTab_, &ServicesTab::profileModified, this, [this]() { keyMapDirty_ = true; });
     connect(buttonsTab_, &ButtonsTab::validationChanged, this, [this](bool valid) {
         applyBtn_->setEnabled(valid && !workerBusy_);
     });
@@ -468,6 +483,7 @@ void MainWindow::syncFromDeviceInternal(bool silent) {
                         p.ledMode = st.ledMode;
                         performanceTab_->reloadFromModel();
                         ledTab_->reloadFromModel();
+                        servicesTab_->reloadFromModel();
                         const QString msg = TR(u"Cihazdan okundu (FW v%1).").arg(st.firmwareVersion);
                         statusBar()->showMessage(msg, 5000);
                         emit syncFinished(true, msg);
@@ -498,6 +514,7 @@ bool MainWindow::importProfileFromFile(const QString& filePath, QString* errorOu
         buttonsTab_->reloadFromModel();
         performanceTab_->reloadFromModel();
         ledTab_->reloadFromModel();
+        servicesTab_->reloadFromModel();
         return true;
     }
     if (errorOut) {
@@ -516,6 +533,7 @@ void MainWindow::onProfileChanged(int index) {
     buttonsTab_->reloadFromModel();
     performanceTab_->reloadFromModel();
     ledTab_->reloadFromModel();
+    servicesTab_->reloadFromModel();
 }
 
 void MainWindow::onResetProfileClicked() {
@@ -523,6 +541,7 @@ void MainWindow::onResetProfileClicked() {
     buttonsTab_->reloadFromModel();
     performanceTab_->reloadFromModel();
     ledTab_->reloadFromModel();
+    servicesTab_->reloadFromModel();
     statusBar()->showMessage(TR(u"Aktif profil fabrika varsayılanlarına sıfırlandı."), 4000);
 }
 
