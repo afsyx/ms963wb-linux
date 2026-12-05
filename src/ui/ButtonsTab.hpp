@@ -72,6 +72,7 @@ private:
     QComboBox* kdeKeyCombo_ = nullptr;
 
     QCheckBox* holdServiceCheck_ = nullptr;
+    QCheckBox* bounceCheck_ = nullptr;
     QLabel* validationLabel_ = nullptr;
     bool lastValid_ = true;
 };

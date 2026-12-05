@@ -91,7 +91,7 @@ void emit(int ufd, int type, int code, int value) {
 }
 
 // Kaynak aygıtın yeteneklerini kopyalayan, ayrıca tüm Linux klavye tuşlarını bildiren sanal aygıt.
-int createVirtualDevice(int in) {
+int createVirtualDevice(int in, const char* name) {
     const int ufd = open("/dev/uinput", O_WRONLY | O_NONBLOCK);
     if (ufd < 0) { perror("/dev/uinput"); return -1; }
 
@@ -115,7 +115,7 @@ int createVirtualDevice(int in) {
 
     uinput_setup us{};
     us.id.bustype = BUS_VIRTUAL; us.id.vendor = 0x248a; us.id.product = 0xffff; us.id.version = 1;
-    strncpy(us.name, "havit-hold virtual mouse", UINPUT_MAX_NAME_SIZE - 1);
+    strncpy(us.name, name, UINPUT_MAX_NAME_SIZE - 1);
     if (ioctl(ufd, UI_DEV_SETUP, &us) < 0 || ioctl(ufd, UI_DEV_CREATE) < 0) {
         perror("uinput setup");
         close(ufd);
@@ -135,11 +135,16 @@ void releaseAll(int ufd, std::map<int, bool>& heldKeys) {
 int main(int argc, char** argv) {
     std::string devName = "Telink MS963WB Mouse";
     std::string cfg = configPath();
+    // --bounce-middle: yalnızca orta tuş bounce filtresi (atama yok, her zaman yakalar).
+    // Ayrı bir servis olarak çalışır; açıksa atama servisi --dev "havit-bounce virtual mouse" ile ona bağlanır.
+    bool bounceOnly = false;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--dev") && i + 1 < argc) devName = argv[++i];
         else if (!strcmp(argv[i], "--config") && i + 1 < argc) cfg = argv[++i];
-        else { fprintf(stderr, "kullanım: %s [--dev ADI] [--config DOSYA]\n", argv[0]); return 2; }
+        else if (!strcmp(argv[i], "--bounce-middle")) bounceOnly = true;
+        else { fprintf(stderr, "kullanım: %s [--dev ADI] [--config DOSYA] [--bounce-middle]\n", argv[0]); return 2; }
     }
+    const char* virtualName = bounceOnly ? "havit-bounce virtual mouse" : "havit-hold virtual mouse";
     signal(SIGINT, onSignal);
     signal(SIGTERM, onSignal);
 
@@ -149,17 +154,24 @@ int main(int argc, char** argv) {
     HoldMap map;
     time_t cfgTime = -1;
     std::map<int, bool> heldKeys;
+    // Orta tuş bounce filtresi: bırakmadan kısa süre sonra gelen sahte basış ve onun bırakması yok sayılır.
+    // Ölçüm: sahte aralıklar 4-29 ms; gerçek aralıklar ≥40 ms. Eşik 40 ms (yalnızca orta tuş).
+    constexpr int64_t kMiddleBounceUs = 40000;
+    int64_t lastMidUpUs = -1;
+    bool midSuppressed = false;
 
     while (!g_stop) {
-        if (const time_t mt = fileMtime(cfg); mt != cfgTime) {
-            cfgTime = mt;
-            if (ufd >= 0) releaseAll(ufd, heldKeys);
-            map = loadConfig(cfg);
-            fprintf(stderr, "havit-hold: %zu düğme ataması yüklendi\n", map.size());
+        if (!bounceOnly) {
+            if (const time_t mt = fileMtime(cfg); mt != cfgTime) {
+                cfgTime = mt;
+                if (ufd >= 0) releaseAll(ufd, heldKeys);
+                map = loadConfig(cfg);
+                fprintf(stderr, "havit-hold: %zu düğme ataması yüklendi\n", map.size());
+            }
         }
 
-        // Yakalama yalnızca atama varken yapılır; yoksa fare tamamen sistemin kontrolünde kalır.
-        if (map.empty()) {
+        // Yakalama yalnızca atama varken yapılır (bounce modunda her zaman); yoksa fare sistemin kontrolünde kalır.
+        if (map.empty() && !bounceOnly) {
             if (grabbed && in >= 0) { ioctl(in, EVIOCGRAB, 0); grabbed = false; }
             usleep(500 * 1000);
             continue;
@@ -184,7 +196,7 @@ int main(int argc, char** argv) {
             }
         }
         if (ufd < 0) {
-            ufd = createVirtualDevice(in);
+            ufd = createVirtualDevice(in, virtualName);
             if (ufd < 0) { close(in); in = -1; usleep(2000 * 1000); continue; }
         }
         if (!grabbed) {
@@ -197,6 +209,19 @@ int main(int argc, char** argv) {
         input_event ev;
         ssize_t n;
         while ((n = read(in, &ev, sizeof(ev))) == static_cast<ssize_t>(sizeof(ev))) {
+            if (ev.type == EV_KEY && ev.code == BTN_MIDDLE) {
+                const int64_t nowUs = static_cast<int64_t>(ev.time.tv_sec) * 1000000 + ev.time.tv_usec;
+                if (ev.value == 1) {
+                    if (lastMidUpUs >= 0 && nowUs - lastMidUpUs < kMiddleBounceUs) {
+                        midSuppressed = true;  // sahte basış: düşür, bırakması da düşecek
+                        continue;
+                    }
+                    midSuppressed = false;
+                } else if (ev.value == 0) {
+                    if (midSuppressed) { midSuppressed = false; continue; }  // sahte basışın bırakması
+                    lastMidUpUs = nowUs;
+                }
+            }
             if (ev.type == EV_KEY) {
                 if (const auto it = map.find(ev.code); it != map.end()) {
                     if (ev.value == 2) continue;  // otomatik tekrar: tuşun tekrarını sistem üretir

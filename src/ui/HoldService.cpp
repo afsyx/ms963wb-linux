@@ -42,15 +42,29 @@ bool installHelper(const QString& src, const QString& dst, bool* copied) {
     return true;
 }
 
+QString holdUnitPath() { return QDir::homePath() + QStringLiteral("/.config/systemd/user/havit-hold.service"); }
+QString bounceUnitPath() { return QDir::homePath() + QStringLiteral("/.config/systemd/user/havit-bounce.service"); }
+QString bounceVirtualDevice() { return QStringLiteral("havit-bounce virtual mouse"); }
+
+// Hold servisinin ExecStart satırı: bounce açıksa fiziksel fare yerine bounce'un sanal faresini dinler.
+QString holdExecLine(const QString& helper) {
+    if (QFileInfo::exists(bounceUnitPath())) return helper + QStringLiteral(" --dev \"") + bounceVirtualDevice() + QStringLiteral("\"");
+    return helper;
+}
+
 bool writeUnit(const QString& unitPath, const QString& exec) {
+    const bool bounce = unitPath.endsWith(QStringLiteral("havit-bounce.service"));
+    const QString description = bounce
+        ? QStringLiteral("Havit MS963WB orta tus cift basma (bounce) filtresi (resmi olmayan topluluk yazilimi)")
+        : QStringLiteral("Havit MS963WB yan dugmeler icin gercek basili tutma (resmi olmayan topluluk yazilimi)");
     QDir().mkpath(QFileInfo(unitPath).absolutePath());
     QFile f(unitPath);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) return false;
     const QString text = QStringLiteral(
         "[Unit]\n"
-        "Description=Havit MS963WB yan dugmeler icin gercek basili tutma (resmi olmayan topluluk yazilimi)\n\n"
-        "[Service]\nExecStart=%1\nRestart=on-failure\nRestartSec=3\n\n"
-        "[Install]\nWantedBy=default.target\n").arg(exec);
+        "Description=%1\n\n"
+        "[Service]\nExecStart=%2\nRestart=on-failure\nRestartSec=3\n\n"
+        "[Install]\nWantedBy=default.target\n").arg(description, exec);
     const bool ok = f.write(text.toUtf8()) >= 0;
     return f.flush() && ok;
 }
@@ -78,8 +92,7 @@ bool HoldService::sync(const QString& configDir, const std::vector<HoldEntry>& e
         if (message) *message = TR(u"havit-hold kurulamadı: %1").arg(dst);
         return false;
     }
-    const QString unit = QDir::homePath() + QStringLiteral("/.config/systemd/user/havit-hold.service");
-    if (!writeUnit(unit, dst)) {
+    if (!writeUnit(holdUnitPath(), holdExecLine(dst))) {
         if (message) *message = TR(u"havit-hold servisi yazılamadı.");
         return false;
     }
@@ -104,9 +117,53 @@ bool HoldService::disable(const QString& configDir, QString* message) {
         if (message) *message = TR(u"Tuş tutma ayarı yazılamadı: %1").arg(err);
         return false;
     }
-    const QString unit = QDir::homePath() + QStringLiteral("/.config/systemd/user/havit-hold.service");
-    if (QFileInfo::exists(unit)) {
+    if (QFileInfo::exists(holdUnitPath())) {
         runSystemctl({QStringLiteral("disable"), QStringLiteral("--now"), QStringLiteral("havit-hold.service")});
+    }
+    return true;
+}
+
+bool HoldService::bounceEnabled() {
+    return QFileInfo::exists(bounceUnitPath());
+}
+
+bool HoldService::setBounce(bool enabled, QString* message) {
+    if (!enabled) {
+        runSystemctl({QStringLiteral("disable"), QStringLiteral("--now"), QStringLiteral("havit-bounce.service")});
+        QFile::remove(bounceUnitPath());
+        // Hold servisi artık fiziksel fareyi dinlemeli; yalnız çalışıyorsa yeniden başlat.
+        if (QFileInfo::exists(holdUnitPath())) {
+            writeUnit(holdUnitPath(), holdExecLine(QDir::homePath() + QStringLiteral("/.local/bin/havit-hold")));
+            runSystemctl({QStringLiteral("daemon-reload")});
+            runSystemctl({QStringLiteral("try-restart"), QStringLiteral("havit-hold.service")});
+        }
+        return true;
+    }
+    const QString src = findHelperSource();
+    if (src.isEmpty()) {
+        if (message) *message = TR(u"havit-hold yardımcısı bulunamadı; orta tuş filtresi kurulamadı.");
+        return false;
+    }
+    const QString dst = QDir::homePath() + QStringLiteral("/.local/bin/havit-hold");
+    bool copied = false;
+    if (!installHelper(src, dst, &copied)) {
+        if (message) *message = TR(u"havit-hold kurulamadı: %1").arg(dst);
+        return false;
+    }
+    if (!writeUnit(bounceUnitPath(), dst + QStringLiteral(" --bounce-middle"))) {
+        if (message) *message = TR(u"Orta tuş filtresi servisi yazılamadı.");
+        return false;
+    }
+    runSystemctl({QStringLiteral("daemon-reload")});
+    if (!runSystemctl({QStringLiteral("enable"), QStringLiteral("--now"), QStringLiteral("havit-bounce.service")})) {
+        if (message) *message = TR(u"Orta tuş filtresi servisi başlatılamadı (systemd kullanıcı oturumu gerekli).");
+        return false;
+    }
+    // Atama servisi varsa, sanal fareyi dinleyecek şekilde yeniden yaz ve yeniden başlat.
+    if (QFileInfo::exists(holdUnitPath())) {
+        writeUnit(holdUnitPath(), holdExecLine(dst));
+        runSystemctl({QStringLiteral("daemon-reload")});
+        runSystemctl({QStringLiteral("try-restart"), QStringLiteral("havit-hold.service")});
     }
     return true;
 }

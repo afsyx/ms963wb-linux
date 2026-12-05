@@ -18,6 +18,10 @@ public:
     static bool sync(const QString& configDir, const std::vector<HoldEntry>& entries, QString* message);
     // hold.ini dosyasını boşaltır ve varsa çalışan havit-hold.service servisini durdurup devre dışı bırakır.
     static bool disable(const QString& configDir, QString* message);
+    // Orta tuş çift basma (bounce) filtresi: ayrı `havit-bounce` servisi. Varsayılan kapalı.
+    // Açıksa birim dosyası vardır; durum bu dosyanın varlığından okunur.
+    static bool bounceEnabled();
+    static bool setBounce(bool enabled, QString* message);
 };
 
 }  // namespace ms963wb

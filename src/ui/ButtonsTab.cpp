@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "ui/ButtonsTab.hpp"
+#include "ui/HoldService.hpp"
 #include "core/I18n.hpp"
 #include "ui/ComboDialog.hpp"
 
@@ -9,6 +10,8 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMessageBox>
+#include <QSignalBlocker>
 #include <QListWidget>
 #include <QPushButton>
 #include <QStackedWidget>
@@ -260,6 +263,20 @@ ButtonsTab::ButtonsTab(DeviceModel* model, QWidget* parent)
     root->addWidget(holdServiceCheck_);
     root->addWidget(holdHint);
 
+    // Orta tuş çift basma filtresi (ayrı servis; varsayılan kapalı)
+    bounceCheck_ = new QCheckBox(
+        TR(u"Orta tuş çift basma filtresi (ayrı arka plan servisi)"), this);
+    bounceCheck_->setChecked(HoldService::bounceEnabled());
+    auto* bounceHint = new QLabel(
+        TR(u"Bazı farelerde orta tuşa basınca bırakmadan sonra sahte ikinci basış oluşur. Bu filtre 40 ms içindeki "
+           u"sahte tekrarları yok sayar; yalnız orta tuşu etkiler, sol ve sağ tuşa dokunmaz. Gerçek çift tıklamanızı "
+           u"etkilemez, emin değilseniz kapalı bırakın."),
+        this);
+    bounceHint->setWordWrap(true);
+    bounceHint->setEnabled(false);
+    root->addWidget(bounceCheck_);
+    root->addWidget(bounceHint);
+
     // Validation banner
     validationLabel_ = new QLabel(this);
     validationLabel_->setWordWrap(true);
@@ -291,6 +308,15 @@ ButtonsTab::ButtonsTab(DeviceModel* model, QWidget* parent)
         if (!updatingUi_) applyEditorSelection();
     });
     connect(comboCaptureBtn_, &QPushButton::clicked, this, &ButtonsTab::onCaptureComboClicked);
+    connect(bounceCheck_, &QCheckBox::toggled, this, [this](bool checked) {
+        if (updatingUi_) return;
+        QString msg;
+        if (!HoldService::setBounce(checked, &msg)) {
+            QMessageBox::warning(this, TR(u"Orta tuş filtresi"), msg);
+            const QSignalBlocker block(bounceCheck_);
+            bounceCheck_->setChecked(HoldService::bounceEnabled());
+        }
+    });
     connect(holdServiceCheck_, &QCheckBox::toggled, this, [this](bool checked) {
         if (updatingUi_ || !model_) return;
         model_->setUseHoldService(checked);
