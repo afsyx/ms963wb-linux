@@ -10,6 +10,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFormLayout>
+#include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -100,24 +101,27 @@ MacroTab::MacroTab(DeviceModel* model, QWidget* parent)
     auto* leftBox = new QGroupBox(TR(u"Makro Listesi"), this);
     auto* leftLay = new QVBoxLayout(leftBox);
     macroList_ = new QListWidget(leftBox);
-    macroList_->setMinimumWidth(200);
+    macroList_->setMinimumWidth(150);
     leftLay->addWidget(macroList_, 1);
 
-    auto* listBtnRow = new QHBoxLayout();
+    // 2 satır: üç düğme yan yana sol sütunu gereğinden geniş tutuyordu.
+    auto* listBtnGrid = new QGridLayout();
     newBtn_ = new QPushButton(TR(u"Yeni"), leftBox);
     renameBtn_ = new QPushButton(TR(u"Adlandır"), leftBox);
     deleteBtn_ = new QPushButton(TR(u"Sil"), leftBox);
-    listBtnRow->addWidget(newBtn_);
-    listBtnRow->addWidget(renameBtn_);
-    listBtnRow->addWidget(deleteBtn_);
-    leftLay->addLayout(listBtnRow);
+    listBtnGrid->addWidget(newBtn_, 0, 0);
+    listBtnGrid->addWidget(renameBtn_, 0, 1);
+    listBtnGrid->addWidget(deleteBtn_, 1, 0, 1, 2);
+    leftLay->addLayout(listBtnGrid);
     split->addWidget(leftBox, 1);
 
     // Right: Macro editor
     auto* rightBox = new QGroupBox(TR(u"Makro Editörü"), this);
     auto* rightLay = new QVBoxLayout(rightBox);
 
+    // İki satır: tek satırda 7 düğme pencerenin daralmasını ~650 px'te kilitliyordu.
     auto* recRow = new QHBoxLayout();
+    auto* editRow = new QHBoxLayout();
     recordBtn_ = new QPushButton(TR(u"Kaydı Başlat"), rightBox);
     recordBtn_->setCheckable(true);
     addKeyBtn_ = new QPushButton(TR(u"Tuş Ekle"), rightBox);
@@ -129,11 +133,12 @@ MacroTab::MacroTab(DeviceModel* model, QWidget* parent)
     recRow->addWidget(recordBtn_);
     recRow->addWidget(addKeyBtn_);
     recRow->addWidget(addDelayBtn_);
-    recRow->addWidget(editEventBtn_);
-    recRow->addWidget(removeEventBtn_);
-    recRow->addWidget(moveUpBtn_);
-    recRow->addWidget(moveDownBtn_);
+    editRow->addWidget(editEventBtn_);
+    editRow->addWidget(removeEventBtn_);
+    editRow->addWidget(moveUpBtn_);
+    editRow->addWidget(moveDownBtn_);
     rightLay->addLayout(recRow);
+    rightLay->addLayout(editRow);
 
     eventTable_ = new QTableWidget(0, 3, rightBox);
     eventTable_->setHorizontalHeaderLabels({QStringLiteral("#"), TR(u"Tür"), TR(u"Tuş / Değer")});
@@ -149,18 +154,18 @@ MacroTab::MacroTab(DeviceModel* model, QWidget* parent)
     rightLay->addWidget(ignoreDelayCheck_);
 
     auto* loopBox = new QGroupBox(TR(u"Döngü Modu"), rightBox);
-    auto* loopLay = new QHBoxLayout(loopBox);
+    auto* loopLay = new QGridLayout(loopBox);
     loopUntilReleaseRadio_ = new QRadioButton(TR(u"Tuş bırakılana kadar"), loopBox);
     loopUntilClickRadio_ = new QRadioButton(TR(u"Tekrar basılana kadar"), loopBox);
     loopTimesRadio_ = new QRadioButton(TR(u"Tekrar sayısı:"), loopBox);
     loopCountSpin_ = new QSpinBox(loopBox);
     loopCountSpin_->setRange(1, 0xFFFD);
     loopCountSpin_->setValue(1);
-    loopLay->addWidget(loopUntilReleaseRadio_);
-    loopLay->addWidget(loopUntilClickRadio_);
-    loopLay->addWidget(loopTimesRadio_);
-    loopLay->addWidget(loopCountSpin_);
-    loopLay->addStretch();
+    loopLay->addWidget(loopUntilReleaseRadio_, 0, 0);
+    loopLay->addWidget(loopUntilClickRadio_, 0, 1);
+    loopLay->addWidget(loopTimesRadio_, 1, 0);
+    loopLay->addWidget(loopCountSpin_, 1, 1, Qt::AlignLeft);
+    loopLay->setColumnStretch(2, 1);
     rightLay->addWidget(loopBox);
 
     // Hardware slot capacity bar (71 records max)

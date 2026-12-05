@@ -145,7 +145,7 @@ ButtonsTab::ButtonsTab(DeviceModel* model, QWidget* parent)
     auto* leftBox = new QGroupBox(TR(u"Fiziksel Fare Tuşları (6 Tuş)"), this);
     auto* leftLayout = new QVBoxLayout(leftBox);
     buttonList_ = new QListWidget(leftBox);
-    buttonList_->setMinimumWidth(260);
+    buttonList_->setMinimumWidth(200);
     for (size_t i = 0; i < kButtonCount; ++i) {
         buttonList_->addItem(buttonDisplayName(i));
     }

@@ -95,6 +95,12 @@ MainWindow::MainWindow(const QString& configDir,
     tabs_->addTab(macroTab_, TR(u"Makro"));
     tabs_->addTab(performanceTab_, TR(u"Performans"));
     tabs_->addTab(ledTab_, QStringLiteral("LED"));
+    // Açılır listelerin içerikten hesaplanan minimumu en uzun seçenek kadar olup pencerenin daralmasını
+    // engelliyordu. Açık bir minimum (~14 karakter) verilince yerleşim onu kullanır; normal boyuttaki
+    // genişlik (sizeHint) değişmez.
+    for (auto* combo : tabs_->findChildren<QComboBox*>()) {
+        combo->setMinimumWidth(combo->fontMetrics().averageCharWidth() * 14 + 40);
+    }
 
     root->addWidget(tabs_, 1);
     setCentralWidget(central);
