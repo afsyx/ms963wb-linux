@@ -17,4 +17,4 @@ SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="248a", ATTR{idPro
 # (uinput için /dev/uinput erişimi gerekir; çoğu sistemde oturum kullanıcısına zaten açıktır).
 SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="248a", TAG+="uaccess"
 # Orta tuş filtresinin sanal faresi (uinput, USB üst aygıtı yok): adına göre erişim.
-SUBSYSTEM=="input", KERNEL=="event*", ATTR{name}=="havit-bounce virtual mouse", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="havit-bounce virtual mouse", TAG+="uaccess"
