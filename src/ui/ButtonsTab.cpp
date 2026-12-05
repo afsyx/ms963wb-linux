@@ -252,10 +252,10 @@ ButtonsTab::ButtonsTab(DeviceModel* model, QWidget* parent)
 
     // Key-hold background service preference
     holdServiceCheck_ = new QCheckBox(
-        TR(u"Klavye tuşlarında gerçek basılı tutma (systemd arka plan servisi)"), this);
+        TR(u"Klavye tuşlarında gerçek basılı tutma (havit-hold systemd servisi)"), this);
     holdServiceCheck_->setChecked(true);
     auto* holdHint = new QLabel(
-        TR(u"İşaretliyken klavye atanan tuşlar basılı tutulduğunda tuş basılı kalır (arka planda havit-hold çalışır). "
+        TR(u"İşaretliyken klavye atanan tuşlar basılı tutulduğunda tuş basılı kalır. "
            u"Kapatılırsa atama doğrudan fareye yazılır (tek vuruş)."),
         this);
     holdHint->setWordWrap(true);
@@ -265,7 +265,7 @@ ButtonsTab::ButtonsTab(DeviceModel* model, QWidget* parent)
 
     // Orta tuş çift basma filtresi (ayrı servis; varsayılan kapalı)
     bounceCheck_ = new QCheckBox(
-        TR(u"Orta tuşun kendiliğinden çift basmasını engelle (arka plan servisi)"), this);
+        TR(u"Orta tuşun kendiliğinden çift basmasını engelle (havit-bounce systemd servisi)"), this);
     bounceCheck_->setChecked(HoldService::bounceEnabled());
     auto* bounceHint = new QLabel(
         TR(u"Yalnızca orta tuşu etkiler. Eskimiş ya da hatalı üretilmiş bir orta tuş, bırakıldıktan birkaç milisaniye sonra kendiliğinden "
