@@ -1,0 +1,11 @@
+[Unit]
+Description=Havit MS963WB orta tus cift basma (bounce) filtresi (resmi olmayan topluluk yazilimi)
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/havit-hold --bounce-middle
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

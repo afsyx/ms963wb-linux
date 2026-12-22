@@ -1,0 +1,7 @@
+target/
+dist/
+*.AppImage
+.cache/
+*.user
+.directory
+.qmlls.ini

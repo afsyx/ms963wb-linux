@@ -1,0 +1,12 @@
+[package]
+name = "ms963wb-protocol"
+version = "1.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+description = "Havit MS963WB USB HID protocol, implemented from docs/PROTOCOL.md"
+
+[dependencies]
+
+[lints.clippy]
+chunks_exact_to_as_chunks = "allow"
+collapsible_if = "allow"

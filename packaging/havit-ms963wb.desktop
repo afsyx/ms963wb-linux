@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=MS963WB Kontrol Merkezi (resmi olmayan)
+GenericName=Oyuncu Faresi Yapılandırma Aracı
+Comment=Resmi olmayan topluluk yazılımı: MS963WB tuş atama, makro, DPI ve LED ayarları
+Exec=havit-ms963wb
+Icon=havit-ms963wb
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=mouse;havit;ms963wb;macro;dpi;led;gaming;

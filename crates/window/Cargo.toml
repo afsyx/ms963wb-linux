@@ -1,0 +1,20 @@
+[package]
+name = "havit-ms963wb-window"
+version = "1.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+description = "Qt Quick window of the Havit MS963WB control app"
+publish = false
+
+[[bin]]
+name = "havit-ms963wb"
+path = "src/main.rs"
+
+[dependencies]
+havit-ms963wb = { path = "../.." }
+cxx = "1.0.95"
+cxx-qt = "0.10.0"
+cxx-qt-lib = { version = "0.10.0", features = ["qt_gui", "qt_qml"] }
+
+[build-dependencies]
+cxx-qt-build = { version = "0.10.0", features = ["link_qt_object_files"] }

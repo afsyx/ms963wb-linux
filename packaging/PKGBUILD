@@ -1,0 +1,33 @@
+pkgname=havit-ms963wb
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Resmi olmayan topluluk yazılımı: Rust ve Qt Quick ile yazılmış Linux kontrol uygulaması, MS963WB oyuncu faresi için"
+arch=('x86_64')
+url="https://github.com/afsyx/ms963wb-linux"
+license=('AGPL-3.0-only')
+depends=('gcc-libs' 'glibc' 'qt6-base' 'qt6-declarative' 'qt6-svg' 'hicolor-icon-theme')
+optdepends=('qt6-wayland: Wayland oturumunda yerel pencere'
+            'xdg-desktop-portal: profil içe/dışa aktarma pencereleri')
+makedepends=('cargo' 'clang')
+options=('!lto')
+
+build() {
+    cd "${startdir}/.."
+    cargo build --release --locked --target-dir "${srcdir}/target"
+}
+
+check() {
+    cd "${startdir}/.."
+    cargo test --workspace --locked --target-dir "${srcdir}/target"
+}
+
+package() {
+    cd "${startdir}/.."
+    for bin in havit-ms963wb ms963wb-cli havit-hold; do
+        install -Dm755 "${srcdir}/target/release/${bin}" "${pkgdir}/usr/bin/${bin}"
+    done
+    install -Dm644 packaging/havit-hold.service "${pkgdir}/usr/lib/systemd/user/havit-hold.service"
+    install -Dm644 packaging/havit-ms963wb.desktop "${pkgdir}/usr/share/applications/havit-ms963wb.desktop"
+    install -Dm644 packaging/havit-ms963wb.svg "${pkgdir}/usr/share/icons/hicolor/scalable/apps/havit-ms963wb.svg"
+    install -Dm644 udev/70-havit-ms963wb.rules "${pkgdir}/usr/lib/udev/rules.d/70-havit-ms963wb.rules"
+}

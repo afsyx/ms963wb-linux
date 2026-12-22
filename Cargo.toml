@@ -1,0 +1,33 @@
+[workspace]
+members = ["crates/protocol", "crates/window"]
+default-members = [".", "crates/window"]
+
+[package]
+name = "havit-ms963wb"
+version = "1.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+description = "Unofficial native Linux control app for the Havit MS963WB gaming mouse"
+repository = "https://github.com/afsyx/ms963wb-linux"
+
+[lib]
+name = "ms963wb"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ms963wb-cli"
+path = "src/bin/ms963wb-cli.rs"
+
+[[bin]]
+name = "havit-hold"
+path = "src/bin/havit-hold.rs"
+
+[dependencies]
+ms963wb-protocol = { path = "crates/protocol" }
+libc = "0.2"
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
